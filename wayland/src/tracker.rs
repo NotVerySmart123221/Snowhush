@@ -149,6 +149,7 @@ struct HyprMonitor {
 
 #[derive(Deserialize)]
 struct HyprWorkspace {
+    #[serde(default)]
     id: i64,
 }
 
@@ -378,11 +379,13 @@ impl CompositorTracker for HyprlandTracker {
 
                 for m in monitors {
                     if let Some(sw) = m.special_workspace
-                        && sw.id > 0
+                        && sw.id != 0
                     {
                         active_workspaces.push(sw.id);
                     }
-                    active_workspaces.push(m.active_workspace.id);
+                    if m.active_workspace.id != 0 {
+                        active_workspaces.push(m.active_workspace.id);
+                    }
                 }
             }
             self.cached_active_workspaces = active_workspaces;
@@ -1471,6 +1474,20 @@ mod tests {
         assert!(!targets.contains_key(&103), "inactive workspace window must be filtered");
         // floating (102) must have smaller z_order than tiled (101)
         assert!(targets[&102].4 < targets[&101].4);
+    }
+
+    #[test]
+    fn test_hypr_monitor_deserialization_without_special_id() {
+        let json = r#"[{
+            "id": 0,
+            "activeWorkspace": {"address": "1", "id": 1, "type": "normal", "name": "1"},
+            "specialWorkspace": {"address": "", "type": "", "name": ""},
+            "focused": true
+        }]"#;
+        let monitors: Vec<HyprMonitor> = serde_json::from_str(json).unwrap();
+        assert_eq!(monitors.len(), 1);
+        assert_eq!(monitors[0].active_workspace.id, 1);
+        assert_eq!(monitors[0].special_workspace.as_ref().unwrap().id, 0);
     }
 }
 

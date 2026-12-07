@@ -40,7 +40,7 @@ ShellRoot {
     property real optTopMargin: 44.0
     property bool optTrackLayers: true
     property bool optSweepGround: true
-    property real optMeltRate: 4.0
+    property real optMeltRate: 1.0
     property bool optWindAccel: true
     property real optWindFactor: 1.0
     property real optWindErosionThreshold: 110.0
@@ -89,8 +89,7 @@ ShellRoot {
         { "id": 0, "label": "Snowfall" },
         { "id": 1, "label": "Wind & Weather" },
         { "id": 2, "label": "Windows" },
-        { "id": 3, "label": "Cursor & Melt" },
-        { "id": 4, "label": "Effects" }
+        { "id": 3, "label": "Effects" }
     ]
 
     function matchesSearch(title, description) {
@@ -232,7 +231,7 @@ ShellRoot {
         root.optTopMargin = 44.0;
         root.optTrackLayers = true;
         root.optSweepGround = true;
-        root.optMeltRate = 4.0;
+        root.optMeltRate = 1.0;
         root.optWindAccel = true;
         root.optWindFactor = 1.0;
         root.optWindErosionThreshold = 110.0;
@@ -515,10 +514,6 @@ ShellRoot {
         Shortcut {
             sequence: "Ctrl+4"
             onActivated: { root.activeTab = 3; scrollArea.contentY = 0; }
-        }
-        Shortcut {
-            sequence: "Ctrl+5"
-            onActivated: { root.activeTab = 4; scrollArea.contentY = 0; }
         }
 
         Rectangle {
@@ -1015,14 +1010,12 @@ ShellRoot {
                             spacing: 12
 
                             // ==================== TAB 0: SNOWFALL ====================
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                spacing: 12
-                                visible: root.isSearching || root.activeTab === 0
+                            TabPage {
+                                tabIndex: 0
 
                                 SettingsCard {
                                     title: "PRESETS"
-                                    visible: !root.isSearching
+                                    hideInSearch: true
 
                                     RowLayout {
                                         Layout.fillWidth: true
@@ -1141,13 +1134,27 @@ ShellRoot {
                                         onSliderMoved: (val) => { root.optMaxSnow = Math.round(val); root.requestSave(); }
                                     }
                                 }
+
+                                SettingsCard {
+                                    title: "THAW"
+
+                                    RiceSliderRow {
+                                        title: "Snow Thaw Rate"
+                                        description: "Natural melting speed of settled drifts"
+                                        from: 0
+                                        to: 10
+                                        step: 0.2
+                                        value: root.optMeltRate
+                                        defaultValue: 1.0
+                                        valueText: root.optMeltRate <= 0.05 ? "Off" : root.optMeltRate.toFixed(1) + "x"
+                                        onSliderMoved: (val) => { root.optMeltRate = val; root.requestSave(); }
+                                    }
+                                }
                             }
 
                             // ==================== TAB 1: WIND & WEATHER ====================
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                spacing: 12
-                                visible: root.isSearching || root.activeTab === 1
+                            TabPage {
+                                tabIndex: 1
 
                                 SettingsCard {
                                     title: "WIND"
@@ -1329,10 +1336,8 @@ ShellRoot {
                             }
 
                             // ==================== TAB 2: WINDOWS ====================
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                spacing: 12
-                                visible: root.isSearching || root.activeTab === 2
+                            TabPage {
+                                tabIndex: 2
 
                                 SettingsCard {
                                     title: "LEDGE SHEDDING"
@@ -1422,14 +1427,12 @@ ShellRoot {
                                 }
                             }
 
-                            // ==================== TAB 3: CURSOR & MELT ====================
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                spacing: 12
-                                visible: root.isSearching || root.activeTab === 3
+                            // ==================== TAB 3: EFFECTS ====================
+                            TabPage {
+                                tabIndex: 3
 
                                 SettingsCard {
-                                    title: "CURSOR & THAW"
+                                    title: "CURSOR"
 
                                     RiceSliderRow {
                                         title: "Cursor Impact Force"
@@ -1441,26 +1444,7 @@ ShellRoot {
                                         valueText: root.optCursorForce <= 0.05 ? "Off" : root.optCursorForce.toFixed(1) + "x"
                                         onSliderMoved: (val) => { root.optCursorForce = val; root.requestSave(); }
                                     }
-
-                                    RiceSliderRow {
-                                        title: "Snow Thaw Rate"
-                                        description: "Natural melting speed of settled drifts"
-                                        from: 0
-                                        to: 10
-                                        step: 0.2
-                                        value: root.optMeltRate
-                                        defaultValue: 4.0
-                                        valueText: root.optMeltRate <= 0.05 ? "Off" : root.optMeltRate.toFixed(1) + "x"
-                                        onSliderMoved: (val) => { root.optMeltRate = val; root.requestSave(); }
-                                    }
                                 }
-                            }
-
-                            // ==================== TAB 4: EFFECTS ====================
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                spacing: 12
-                                visible: root.isSearching || root.activeTab === 4
 
                                 SettingsCard {
                                     title: "CLOUDS & POWDER"
@@ -1711,9 +1695,40 @@ ShellRoot {
 
     // ==================== REUSABLE COMPONENTS ====================
 
+    component TabPage: Item {
+        id: pageRoot
+        property int tabIndex: 0
+        default property alias content: pageCol.data
+
+        readonly property bool hasVisibleCards: {
+            let _q = root.searchQuery;
+            for (let i = 0; i < pageCol.children.length; i++) {
+                let c = pageCol.children[i];
+                if (c.shouldShow !== undefined ? c.shouldShow : c.visible)
+                    return true;
+            }
+            return false;
+        }
+
+        readonly property bool isPageVisible: root.isSearching ? hasVisibleCards : (root.activeTab === tabIndex)
+
+        visible: isPageVisible
+        Layout.fillWidth: true
+        implicitHeight: isPageVisible ? pageCol.implicitHeight : 0
+        Layout.maximumHeight: isPageVisible ? 100000 : 0
+
+        ColumnLayout {
+            id: pageCol
+            anchors.left: parent.left
+            anchors.right: parent.right
+            spacing: 12
+        }
+    }
+
     component SettingsCard: Rectangle {
         id: cardRoot
         property string title: ""
+        property bool hideInSearch: false
         default property alias content: cardCol.data
 
         property bool hasVisibleContent: {
@@ -1727,9 +1742,12 @@ ShellRoot {
             return false;
         }
 
-        visible: hasVisibleContent
+        readonly property bool shouldShow: (!hideInSearch || !root.isSearching) && hasVisibleContent
+
+        visible: shouldShow
         Layout.fillWidth: true
-        implicitHeight: cardOuterCol.implicitHeight + 28
+        implicitHeight: shouldShow ? (cardOuterCol.implicitHeight + 28) : 0
+        Layout.maximumHeight: shouldShow ? 100000 : 0
         radius: 12
         color: root.colSurface0
         border.color: root.colSurface1

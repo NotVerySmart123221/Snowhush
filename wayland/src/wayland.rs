@@ -89,7 +89,7 @@ impl Default for AppConfig {
             track_layers: true,
             sweep_ground: true,
             melt: true,
-            melt_rate: 4.0,
+            melt_rate: 1.0,
             wind_accel: true,
             wind_factor: 1.0,
             workspace_sweep: 1.0,
@@ -253,7 +253,7 @@ fn default_melt() -> bool {
 }
 
 fn default_melt_rate() -> f32 {
-    4.0
+    1.0
 }
 
 fn default_wind_factor() -> f32 {
